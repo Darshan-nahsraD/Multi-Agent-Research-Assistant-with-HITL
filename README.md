@@ -88,4 +88,4 @@ python -m unittest discover -s tests
 
 [![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://researchmind-darshan.streamlit.app/)
 
-**Try ResearchMind:** https://researchmind-ai-ai.streamlit.app/
+**Try ResearchMind:** https://researchmind-darshan.streamlit.app/
