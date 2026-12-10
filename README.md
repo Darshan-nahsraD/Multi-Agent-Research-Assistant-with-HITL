@@ -84,3 +84,8 @@ Run the local guardrail tests:
 ```bash
 python -m unittest discover -s tests
 ```
+## 🦧 Live Demo
+
+[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://researchmind-ai-ai.streamlit.app/)
+
+**Try ResearchMind:** https://researchmind-ai-ai.streamlit.app/
