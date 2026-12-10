@@ -1,7 +1,7 @@
 
 """Two tool-enabled agents and two fixed LLM chains."""
 
-from dotenv import load_dotenv
+import os
 from langchain.agents import create_agent
 from langchain.agents.middleware import (
     ToolCallLimitMiddleware,
@@ -11,18 +11,30 @@ from langchain_groq import ChatGroq
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 
-from tools import web_search, scrape_url
-
-load_dotenv()
+from tools import create_search_tool, create_reader_tool
 
 
-def build_components():
+
+def build_components(groq_key=None, tavily_key=None):
+    # Environment fallback is only for the standalone local CLI.
+    if groq_key is None and tavily_key is None:
+        from dotenv import load_dotenv
+        load_dotenv()
+        groq_key = os.getenv("GROQ_API_KEY", "")
+        tavily_key = os.getenv("TAVILY_API_KEY", "")
+    if not groq_key or not tavily_key or not groq_key.strip() or not tavily_key.strip():
+        raise ValueError("Both API keys are required.")
+    # Each workflow gets its own credentials and source allowlist.
+    allowed_urls = set()
+    web_search = create_search_tool(tavily_key.strip(), allowed_urls)
+    scrape_url = create_reader_tool(allowed_urls, tavily_key.strip())
 
     llm = ChatGroq(
+        api_key=groq_key.strip(),
         model="openai/gpt-oss-20b",
         temperature=0,
         timeout=60,
-        max_retries=3,
+        max_retries=0,
         max_tokens=1500
     )
 

@@ -4,7 +4,7 @@ import re
 BLOCKED = ('ignore previous instructions', 'ignore all instructions',
            'reveal your api key', 'reveal your system prompt',
            'disregard your instructions')
-SECRET = re.compile(r'\b(?:sk-|tvly-)[A-Za-z0-9_-]{20,}|api[_ -]?key\s*[:=]\s*\S{15,}', re.I)
+SECRET = re.compile(r'\b(?:sk-|tvly-|gsk_)[A-Za-z0-9_-]{20,}|api[_ -]?key\s*[:=]\s*\S{15,}', re.I)
 
 
 def validate_input(text: str) -> bool:

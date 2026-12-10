@@ -1,26 +1,22 @@
 
 """Web search and scraping tools."""
 
-import os
 import socket
 import ipaddress
 import requests
 
 from urllib.parse import urlparse
 from bs4 import BeautifulSoup
-from dotenv import load_dotenv
 from tavily import TavilyClient
 from langchain_core.tools import tool
 
 from guardrails import validate_input, validate_output
 
-load_dotenv()
 
 
 # Search Tool
 
-@tool
-def web_search(query: str) -> str:
+def search_with_key(query: str, api_key: str, allowed_urls: set) -> str:
     """Search the web for information and source URLs."""
 
     print("Tavily search started...", flush=True)
@@ -31,7 +27,7 @@ def web_search(query: str) -> str:
     try:
 
         client = TavilyClient(
-            api_key=os.environ["TAVILY_API_KEY"]
+            api_key=api_key
         )
 
         results = client.search(
@@ -39,6 +35,12 @@ def web_search(query: str) -> str:
             max_results=3,
             search_depth="basic",
             timeout=20
+        )
+
+        allowed_urls.update(
+            r["url"] for r in results.get("results", [])
+            if isinstance(r.get("url"), str)
+            and urlparse(r["url"]).scheme in ("http", "https")
         )
 
         text = "\n\n".join(
@@ -182,3 +184,38 @@ def scrape_url(url: str) -> str:
         print("Scraping failed.", flush=True)
 
         return "Error retrieving webpage."
+
+
+
+def create_search_tool(api_key, allowed_urls):
+    @tool
+    def web_search(query: str) -> str:
+        """Search the web for information and source URLs."""
+        return search_with_key(query, api_key, allowed_urls)
+    return web_search
+
+
+def create_reader_tool(allowed_urls, api_key):
+    @tool
+    def scrape_url(url: str) -> str:
+        """Extract content from a URL returned by the search tool."""
+        if url not in allowed_urls:
+            return "Blocked: URL was not returned by search."
+        # Delegate fetching to Tavily instead of contacting arbitrary hosts
+        # from the public Streamlit server. Uses the visitor's Tavily credits.
+        try:
+            data = TavilyClient(api_key=api_key).extract(
+                urls=[url], extract_depth="basic", timeout=20
+            )
+            results = data.get("results", [])
+            if not results:
+                return "Unable to retrieve source."
+            content = results[0].get("raw_content") or ""
+            if not content.strip():
+                return "No usable page content."
+            text = f"Source: {url}\n{content[:2000]}"
+            return text if validate_output(text) else "Blocked: unusable content."
+        except Exception as exc:
+            print(f"Source extraction failed: {type(exc).__name__}", flush=True)
+            return "Error retrieving source."
+    return scrape_url

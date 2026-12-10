@@ -5,6 +5,7 @@ import streamlit as st
 
 from langgraph.types import Command
 from pipeline import build_graph, new_config
+from demo import render_demo
 
 
 st.set_page_config(
@@ -37,6 +38,48 @@ if "workflow" not in st.session_state:
 if "config" not in st.session_state:
     st.session_state.config = None
 
+
+def reset_live_session():
+    st.session_state.result = None
+    st.session_state.workflow = None
+    st.session_state.config = None
+
+
+def reset_mode():
+    reset_live_session()
+    st.session_state.pop("visitor_groq", None)
+    st.session_state.pop("visitor_tavily", None)
+
+
+mode = st.radio(
+    "Research mode", ["Demo Mode", "Live Research"],
+    horizontal=True, on_change=reset_mode
+)
+
+if mode == "Demo Mode":
+    render_demo()
+    st.stop()
+
+st.sidebar.header("Your API keys")
+st.sidebar.caption(
+    "Live requests use your own Groq and Tavily quotas. "
+    "Keys are held in this server session, not saved to files or sent to the LLM as prompt text. "
+    "Only enter keys if you trust this hosted app."
+)
+groq_key = st.sidebar.text_input(
+    "Groq API key", type="password", key="visitor_groq",
+    on_change=reset_live_session
+).strip()
+tavily_key = st.sidebar.text_input(
+    "Tavily API key", type="password", key="visitor_tavily",
+    on_change=reset_live_session
+).strip()
+st.sidebar.markdown("[Get Groq key](https://console.groq.com/keys) · [Get Tavily key](https://app.tavily.com/)")
+if st.sidebar.button("Clear credentials and session", on_click=reset_mode):
+    st.rerun()
+if not groq_key or not tavily_key:
+    st.info("Enter both of your own API keys in the sidebar to start live research.")
+    st.stop()
 
 # Progress Labels
 
@@ -125,7 +168,7 @@ def execute(graph_input):
 
     except Exception as e:
 
-        st.exception(e)
+        st.error("Research failed. Check your API keys, available quota and network, then try again.")
 
         return False
 
@@ -148,7 +191,15 @@ with st.form("research"):
 
 if start:
 
-    st.session_state.workflow = build_graph()
+    reset_live_session()
+    try:
+        from agents import build_components
+        st.session_state.workflow = build_graph(
+            components=build_components(groq_key, tavily_key)
+        )
+    except Exception:
+        st.error("Could not initialize research. Check your credentials and dependencies.")
+        st.stop()
 
     st.session_state.config = new_config()
 
@@ -186,7 +237,7 @@ if result:
         st.subheader("Draft awaiting your review")
 
         st.metric(
-            "Critic Score",
+            "Critic Score (subjective)",
             f"{review['score']}/10"
         )
 

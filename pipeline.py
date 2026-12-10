@@ -107,6 +107,9 @@ def safe_invoke(component, inputs, **kwargs):
                 if match else 60
             )
 
+            if wait_time > 60:
+                raise
+
             print(
                 f"Rate limit reached. "
                 f"Retrying in {wait_time:.1f} seconds...",
